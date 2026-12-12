@@ -32,24 +32,29 @@ public class Glass extends Drawable {
     }
     // 触摸只移动光源，不拦截点击
     static void light(View v) {
-        v.setOnTouchListener(new View.OnTouchListener() {
+        v.setOnTouchListener(touch);
+    }
+    static final View.OnTouchListener touch = new View.OnTouchListener() {
             public boolean onTouch(View x, MotionEvent e) {
                 int a = e.getActionMasked();
-                if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
-                    fade = ValueAnimator.ofFloat(power, 0);
-                    fade.setDuration(600);
-                    fade.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
-                        public void onAnimationUpdate(ValueAnimator an) { power = (Float) an.getAnimatedValue(); redraw(); }
-                    });
-                    fade.start();
-                } else {
-                    if (fade != null) fade.cancel();
-                    lx = e.getRawX(); ly = e.getRawY(); power = 1;
-                    redraw();
+                if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) rise(0, 700);
+                else {
+                    lx = e.getRawX(); ly = e.getRawY();
+                    if (a == MotionEvent.ACTION_DOWN) rise(1, 450); else redraw();
                 }
                 return false;
             }
+    };
+    // 光从当前亮度缓缓过渡到目标亮度
+    static void rise(float to, long ms) {
+        if (fade != null) fade.cancel();
+        fade = ValueAnimator.ofFloat(power, to);
+        fade.setDuration(ms);
+        fade.setInterpolator(null);
+        fade.addUpdateListener(new ValueAnimator.AnimatorUpdateListener() {
+            public void onAnimationUpdate(ValueAnimator an) { power = (Float) an.getAnimatedValue(); redraw(); }
         });
+        fade.start();
     }
     static void redraw() { for (View v : views) v.invalidate(); }
 
@@ -124,14 +129,20 @@ public class Glass extends Drawable {
                 out[y * stride + x * step] = 0xFF000000 | red / n << 16 | g / n << 8 | b / n;
             }
     }
-    static Drawable backdrop() {
-        return new Drawable() {
-            public void draw(Canvas c) { c.drawBitmap(sharp, null, getBounds(), new Paint(Paint.FILTER_BITMAP_FLAG)); }
-            public void setAlpha(int a) { }
-            public void setColorFilter(ColorFilter f) { }
-            public int getOpacity() { return PixelFormat.OPAQUE; }
-        };
+    // 页面底图：mix 从 0 到 1，由清晰过渡到高斯模糊
+    static class Backdrop extends Drawable {
+        float mix;
+        final Paint q = new Paint(Paint.FILTER_BITMAP_FLAG);
+        public void draw(Canvas c) {
+            q.setAlpha(255);
+            c.drawBitmap(sharp, null, getBounds(), q);
+            if (mix > 0) { q.setAlpha((int)(mix * 255)); c.drawBitmap(blur, null, getBounds(), q); }
+        }
+        public void setAlpha(int a) { }
+        public void setColorFilter(ColorFilter f) { }
+        public int getOpacity() { return PixelFormat.OPAQUE; }
     }
+    static Backdrop backdrop() { return new Backdrop(); }
 
     @Override public void draw(Canvas c) {
         RectF r = new RectF(getBounds());

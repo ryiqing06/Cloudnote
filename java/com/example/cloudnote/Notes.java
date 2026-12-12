@@ -17,7 +17,9 @@ public class Notes {
     }
     static void put(Context c, int id, String title, String body, String chip, boolean pinned) {
         try {
-            JSONObject o = new JSONObject().put("r", get(c, id).optLong("r")).put("t", title).put("b", body).put("c", chip).put("p", pinned);
+            JSONObject old = get(c, id);
+            JSONObject o = new JSONObject().put("r", old.optLong("r"))
+                    .put("a", old.optBoolean("a") && !pinned).put("top", old.optBoolean("top")).put("t", title).put("b", body).put("c", chip).put("p", pinned);
             prefs(c).edit().putString("" + id, o.toString()).commit();
         } catch (Exception e) { throw new RuntimeException(e); }
         sync(c, id);
@@ -25,6 +27,10 @@ public class Notes {
     static void pin(Context c, int id, boolean on) {
         JSONObject o = get(c, id);
         if (o.length() > 0) put(c, id, o.optString("t"), o.optString("b"), o.optString("c"), on);
+    }
+    static void flag(Context c, int id, String key, boolean on) {
+        try { prefs(c).edit().putString("" + id, get(c, id).put(key, on).toString()).commit(); }
+        catch (Exception e) { throw new RuntimeException(e); }
     }
     static void delete(Context c, int id) {
         c.getSystemService(AlarmManager.class).cancel(alarm(c, id));
